@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src 'none'; font-src data:">
+<title><!--TITLE--> · 结构网格</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23007872' d='M20 0 38 10V30L20 40 2 30V10Z'/%3E%3Cpath stroke='white' stroke-width='2' fill='none' d='M2 10 20 20 38 10M20 20V39M11 5 29 15V35M29 5 11 15V35M2 20 20 30 38 20'/%3E%3C/svg%3E">
+<style><!--style.css--></style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <button id="menu" class="soft icon" title="切换面板 (B)" aria-label="切换面板" data-icon="panel"></button>
+    <svg class="mark" viewBox="0 0 40 44" fill="none" aria-hidden="true">
+      <path d="M20 1 38 11.4V32.6L20 43 2 32.6V11.4Z" fill="#107f79"/><path d="M2 11.4 20 22 38 11.4 20 1Z" fill="#29b39c"/><path d="M20 22V43L38 32.6V11.4Z" fill="#114560"/>
+      <path d="M2 11.4 20 22 38 11.4M20 22V43M11 6.2 29 16.7V37.8M29 6.2 11 16.7V37.8M2 22 20 32.6 38 22M20 1 38 11.4V32.6L20 43 2 32.6V11.4Z" stroke="white" stroke-width="1.25" stroke-linejoin="round"/>
+    </svg>
+    <div id="model"></div><div id="phi" hidden></div>
+  </div>
+  <nav role="group" aria-label="预览模式">
+    <button id="surfaceMode" aria-pressed="true" data-icon="cube">表面网格</button>
+    <button id="sectionMode" aria-pressed="false" data-icon="cut">体网格切面</button>
+  </nav>
+  <div class="actions">
+    <button id="snapshot" class="soft" data-icon="camera" title="保存当前画面为 PNG (S)" aria-label="保存快照"><span>快照</span></button>
+    <button id="full" class="soft icon" data-icon="expand" title="全屏 (F)" aria-label="全屏"></button>
+    <button id="guide" class="soft icon" data-icon="help" title="操作说明 (H)" aria-label="操作说明"></button>
+  </div>
+</header>
+<main>
+  <div id="scrim"></div>
+  <aside id="sidebar">
+    <section id="surfaceSide">
+      <div class="sidehead"><h2>边界分区</h2><button id="walls" class="link" title="显示全部物面，隐藏远场">恢复默认</button></div>
+      <div class="muted subhead"><span>部件</span><span>四边形面数</span></div>
+      <div id="zones"></div>
+      <div class="note" id="zoneHint">点名称单独查看，点眼睛切换显隐</div>
+      <div id="finSelect" hidden><span>单片舵</span><div class="nums"></div></div>
+      <div class="formgroup">
+        <div class="field"><label for="edges">四边形网格线</label><input type="checkbox" class="switch" id="edges" checked></div>
+        <div class="field"><label for="colors">分区着色</label><input type="checkbox" class="switch" id="colors" checked></div>
+        <div class="field"><label for="strength">线条浓度</label><output for="strength" id="strengthOut"></output></div>
+        <input type="range" min="15" max="100" step="1" value="84" id="strength">
+      </div>
+    </section>
+    <section id="sectionSide" hidden>
+      <div class="sidehead"><h2>体网格切面</h2><span class="unit">mm</span></div>
+      <div class="subnav"><button id="instant" aria-pressed="true">内置切面</button><button id="custom" aria-pressed="false">自定位置</button></div>
+      <div id="cutList"></div>
+      <div id="userCut" hidden>
+        <div class="sidehead"><b>切面法向</b></div>
+        <div class="subnav" id="normal"><button aria-pressed="true">X</button><button aria-pressed="false">Y</button><button aria-pressed="false">Z</button></div>
+        <div class="field"><label for="offset">坐标位置</label><span class="unit">mm</span></div>
+        <input id="offset" type="number" step="any" inputmode="decimal">
+        <input id="offsetRange" type="range" min="0" max="10000" step="1" value="5000" aria-label="移动切面位置">
+        <div id="limits" class="field muted"></div>
+        <button class="primary" id="compute" data-icon="cut">生成切面</button>
+        <div id="source">
+          <input type="file" id="picker" accept=".msh" hidden>
+          <button id="browse" data-icon="folder">选择本地 MSH</button>
+          <p id="sourceName"></p>
+          <p id="customHint">自定位置需选择对应的 MSH。只在本机读取，内置切面可直接查看。</p>
+        </div>
+        <div id="job" hidden>
+          <div class="field"><b id="progressText"></b><button id="abort" class="link">取消</button></div>
+          <progress id="progress" max="100" value="0"></progress>
+        </div>
+        <div id="customStatus" role="status"></div>
+      </div>
+      <div class="formgroup">
+        <div class="legend" id="legend"></div>
+        <div class="field"><label for="weight">网格线浓度</label><output for="weight" id="weightOut"></output></div>
+        <input type="range" min="10" max="100" step="1" value="80" id="weight">
+        <div class="field"><label for="light">浅色背景</label><input type="checkbox" class="switch" id="light"></div>
+        <div class="field"><label for="snap">测距吸附交点</label><input type="checkbox" class="switch" id="snap" checked></div>
+      </div>
+    </section>
+  </aside>
+  <div id="stage">
+    <canvas id="solid" aria-label="三维真实表面四边形网格"></canvas>
+    <canvas id="cpu" hidden></canvas>
+    <canvas id="slice" hidden aria-label="体网格平面交线"></canvas>
+    <canvas id="hud"></canvas>
+    <div id="presets" class="glass" role="group" aria-label="定位视图"></div>
+    <div id="corner">
+      <div id="cutTitle" hidden></div>
+      <div id="viewMenu" hidden class="glass"></div>
+      <div id="tools" class="glass">
+        <button id="fit" data-icon="fit" title="适应视口 (Home)" aria-label="适应视口"></button>
+        <button id="orientation" data-icon="axis" title="选择视向" aria-label="选择视向"></button>
+        <button id="probe" data-icon="probe" title="从表面取点，生成经过该点的切面 (P)" aria-label="取点剖切" aria-pressed="false"></button>
+        <button id="frame" data-icon="frame" title="框选放大 (W)" aria-label="框选放大" aria-pressed="false"></button>
+        <button id="ruler" data-icon="ruler" title="两点测距 (M)" aria-label="两点测距" aria-pressed="false" hidden></button>
+        <i></i>
+        <button id="plus" data-icon="plus" title="放大 (+)" aria-label="放大"></button>
+        <button id="minus" data-icon="minus" title="缩小 (−)" aria-label="缩小"></button>
+        <button id="reset" data-icon="reset" title="还原当前视图 (R)" aria-label="还原当前视图"></button>
+      </div>
+    </div>
+    <div id="shade" hidden><div id="box"></div></div>
+    <div id="axis" title="全局坐标系"></div>
+    <div id="scale"><span></span><i></i></div>
+    <div id="tips"></div>
+    <div id="notice" role="status" hidden></div>
+    <div id="busy"><span class="spinner"></span><span id="busyText">正在读取表面网格</span></div>
+  </div>
+</main>
+<footer>
+  <div class="file"><i></i><span id="file"></span></div>
+  <div id="stat"></div><div id="cursor" hidden></div>
+  <div id="numbers"><span id="cells"></span><span id="nodes"></span><span>mm</span></div>
+</footer>
+<dialog id="probeDialog">
+  <div class="sidehead"><h2>经过选中点的切面</h2><button class="soft icon" data-icon="close" id="cancelProbe" aria-label="关闭取点"></button></div>
+  <p id="probeMessage"></p>
+  <div id="probeOptions"></div>
+  <p class="note" id="probeHint"></p>
+</dialog>
+<dialog id="help">
+  <div class="sidehead"><h2>查看网格</h2><button class="soft icon" data-icon="close" id="close" aria-label="关闭"></button></div>
+  <p><b>表面</b>　左键拖动旋转，右键或按住 Shift 拖动平移。滚轮以光标为中心缩放，双击定位。点分区名可单独查看，眼睛控制叠加显示。</p>
+  <p><b>取点剖切</b>　按 P 或点击右侧准星，再点物面上的目标位置。选切面法向并根据提示指定原始 MSH，画面会定位到选中点附近。</p>
+  <p><b>切面</b>　选择内置平面，再点画布上方的部位名称。拖动平移，滚轮缩放。测距时依次点两个位置，默认吸附附近的截线端点。Esc 退出工具。</p>
+  <p><b>自定位置</b>　先选 X、Y 或 Z 法向并输入毫米坐标，再选对应的原始 MSH。在本机分段读取，计算期间可取消。关闭页面后需要重新选文件。</p>
+  <p><b>快捷键</b>　1 / 2 切换模式，B 收起面板，W 框选，M 测距，R 还原，Home 适配，S 快照，F 全屏。</p>
+  <p id="facts"></p>
+</dialog>
+<noscript>请在允许 JavaScript 的桌面浏览器中打开此本地页面。</noscript>
+<script type="application/json" id="config"><!--CONFIG--></script>
+<script type="text/plain" id="customWorker"><!--worker.js--></script>
+<script type="text/plain" id="rasterWorker"><!--raster.js--></script>
+<script>
+'use strict';
+<!--common.js-->
+<!--surface.js-->
+<!--section.js-->
+<!--custom.js-->
+<!--app.js-->
+</script>
+<!--DATA-->
+</body>
+</html>

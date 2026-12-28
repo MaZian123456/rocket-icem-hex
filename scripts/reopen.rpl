@@ -1,0 +1,48 @@
+# ICEM CFD 22.1. Run with the project directory as current working directory.
+# Verify that this scratch copy and the log paths have enough space before starting.
+set root [pwd]
+set logFile [file join $root reopen.log]
+set dest [file join $root roundtrip.bmesh]
+if {[file exists $logFile] || [file exists $dest]} {
+    puts "Refusing to replace a previous audit"
+    exit 2
+}
+set ::outStream [open $logFile {WRONLY CREAT EXCL}]
+proc record {text} {
+    puts $::outStream $text
+    flush $::outStream
+}
+set fail [catch {
+    foreach filename {grid.prj grid.blk grid.tin grid.bmesh} {
+        if {![file isfile [file join $root $filename]]} {error "Missing project file $filename"}
+    }
+    ic_load_project_file [file normalize [file join $root grid.prj]]
+    if {![ic_hex_blocking_loaded]} {error "No blocking loaded"}
+    set n [llength [ic_hex_list_block_numbers FLUID]]
+    set s [llength [ic_geo_get_objects surface]]
+    set u [ic_hex_count_unstruct_blocks 3d]
+    set err [ic_hex_check_mesh]
+    record "Surfaces $s, blocks $n, unstructured blocks $u, blocking errors $err"
+    if {$s<1 || $n<1 || $u!=0 || $err!=0} {error "Invalid blocking or geometry"}
+    record [ic_hex_write_blocking_mesh $dest]
+    # This histogram allocates extra memory. Opt in on a tested workload.
+    if {[info exists ::env(ROCKET_ICEM_Q)] && $::env(ROCKET_ICEM_Q) eq "1"} {
+        set hist [ic_hex_ratio_histogram 1 FLUID proj 2 minval 0 -no_percent -type Quality maxval 1 new_format]
+        record "Pre-mesh Quality minimum and maximum, then counts in range"
+        record $hist
+        if {[lindex $hist 0]<=0} {error "Non-positive native Quality"}
+    }
+    if {[info exists ::env(ROCKET_ICEM_D27)] && $::env(ROCKET_ICEM_D27) eq "1"} {
+        set caption "Determinant 3x3x3"
+        set d27Type [lindex $::hex_diagnostic_3d($caption) 0]
+        record "Mapped $caption to $d27Type"
+        set h27 [ic_hex_ratio_histogram 100 FLUID proj 2 minval 0 -no_percent -type $d27Type maxval 1 new_format -location]
+        record "Native D27"
+        record $h27
+        if {[llength $h27]<2 || [lindex $h27 0]<=0} {error "Missing or non-positive native D27"}
+    }
+} message]
+if {$fail} {record "FAIL $message"} else {record "SUCCESS"}
+close $::outStream
+exit $fail
+

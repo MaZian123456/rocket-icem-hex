@@ -1,0 +1,4 @@
+interface:
+  display_name: "火箭全六面体结构网格"
+  short_description: "分块计数，优化近壁与远场过渡，核验 ICEM、MSH、CGNS 及交互预览"
+  default_prompt: "使用 $rocket-icem-hex 检查火箭几何，按共享边预算区间数，先设计近场到远场的连续过渡，再划分共节点的多块全六面体流体域。逐格核验正体积和质量，从成品逐列复查壁面层高和跨块间距，按要求交付 ICEM 工程、Fluent 网格或 CGNS 检查版，并为每个工况生成和核验可离线查看表面与体网格切面的 preview.html。"
